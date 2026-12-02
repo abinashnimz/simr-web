@@ -339,6 +339,10 @@ function SignupContent() {
                   Accept{" "}
                   <Link href="/terms-conditions" className="underline text-crimson-500">
                     terms & conditions
+                  </Link>{" "}
+                  and{" "}
+                  <Link href="/privacy-policy" className="underline text-crimson-500">
+                    privacy policy
                   </Link>
                 </span>
               </label>

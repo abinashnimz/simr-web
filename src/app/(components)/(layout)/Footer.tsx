@@ -14,11 +14,13 @@ import {
   ExIconTwitch,
 } from "@/app/(components)/ui";
 import Logo from "@/app/(components)/Logo";
+import { useConsent } from "@/app/(components)/consent/ConsentProvider";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
+  const { openPreferences } = useConsent();
   
-  const NAV_LINKS = {
+  const NAV_LINKS: Record<string, { name: string; href?: string; onClick?: () => void }[]> = {
     EXPLORE: [
       {name: "Tournaments", href: ""},
       {name: "Leaderboard", href: "/leaderboard"},
@@ -27,6 +29,7 @@ export default function Footer() {
     POLICIES: [
       {name: "Privacy Policy", href: "/privacy-policy"},
       {name: "Terms & Conditions", href: "/terms-conditions"},
+      {name: "Cookie Settings", onClick: openPreferences},
       {name: "Change Log", href: ""},
     ],
     ABOUT: [
@@ -73,7 +76,15 @@ export default function Footer() {
                   <ul className="space-y-2">
                     {links.map((link) => (
                       <li key={link.name}>
-                        {link.href ? (
+                        {link.onClick ? (
+                          <button
+                            type="button"
+                            onClick={link.onClick}
+                            className="text-[#CFCFCF] text-sm hover:text-white transition-colors cursor-pointer text-left"
+                          >
+                            {link.name}
+                          </button>
+                        ) : link.href ? (
                           <Link
                             href={link.href}
                             className="text-[#CFCFCF] text-sm hover:text-white transition-colors"
@@ -137,7 +148,15 @@ export default function Footer() {
                   <ul className="space-y-1.5">
                     {links.map((link) => (
                       <li key={link.name}>
-                        {link.href ? (
+                        {link.onClick ? (
+                          <button
+                            type="button"
+                            onClick={link.onClick}
+                            className="text-[#CFCFCF] text-[11px] md:text-[13px] hover:text-white transition-colors cursor-pointer text-left"
+                          >
+                            {link.name}
+                          </button>
+                        ) : link.href ? (
                           <Link
                             href={link.href}
                             className="text-[#CFCFCF] text-[11px] md:text-[13px] hover:text-white transition-colors"

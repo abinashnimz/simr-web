@@ -2,9 +2,11 @@
 
 import React from "react";
 import { motion } from "framer-motion";
+import { useConsent } from "@/app/(components)/consent/ConsentProvider";
 
 export default function PrivacyPolicyContent() {
-    const lastUpdated = "November 2025";
+    const { openPreferences } = useConsent();
+    const lastUpdated = "December 2026";
 
     const sections = [
         {
@@ -73,15 +75,16 @@ export default function PrivacyPolicyContent() {
             ),
         },
         {
-            title: "7. Your Rights",
+            title: "7. Your Rights (GDPR & UAE PDPL)",
             content: (
                 <>
-                    <p className="mb-2">Under UAE PDPL, you may request:</p>
+                    <p className="mb-2">Under the EU General Data Protection Regulation (GDPR) and UAE PDPL, you have the right to:</p>
                     <ul className="list-disc pl-6 space-y-2 text-gray-300 mb-4">
-                        <li>Access to your data and a portable copy</li>
-                        <li>Correction or deletion (unless retention is required by law)</li>
-                        <li>Restriction or objection to certain uses (e.g. marketing)</li>
-                        <li>Withdrawal of consent at any time</li>
+                        <li>Access your personal data and receive a portable copy</li>
+                        <li>Request correction or erasure (&ldquo;right to be forgotten&rdquo;) unless retention is required by law</li>
+                        <li>Restrict or object to processing (including direct marketing and profiling)</li>
+                        <li>Withdraw consent at any time without affecting prior lawful processing</li>
+                        <li>Lodge a complaint with your local data protection supervisory authority (for EU/EEA residents)</li>
                     </ul>
                     <p>
                         Requests: <a href="mailto:privacy@xesports.pro" className="text-[#EF4242] hover:underline">privacy@xesports.pro</a>
@@ -90,12 +93,54 @@ export default function PrivacyPolicyContent() {
             ),
         },
         {
-            title: "8. Cookies and Tracking",
+            title: "8. Cookies, Third-Party Processors & Tracking",
             content: (
-                <ul className="list-disc pl-6 space-y-2 text-gray-300">
-                    <li>Essential cookies are used for website function</li>
-                    <li>Non-essential cookies (analytics/marketing) used only with your consent; manage via browser settings</li>
-                </ul>
+                <div className="space-y-4">
+                    <p>
+                        Non-essential cookies and tracking scripts are blocked by default until you give explicit opt-in consent. You can update or withdraw your preferences at any time using the button below.
+                    </p>
+                    <div className="overflow-x-auto rounded-xl border border-white/10">
+                        <table className="w-full text-left text-sm">
+                            <thead className="bg-white/5 text-white">
+                                <tr>
+                                    <th className="py-2.5 px-3 font-semibold">Category</th>
+                                    <th className="py-2.5 px-3 font-semibold">Provider / Cookies</th>
+                                    <th className="py-2.5 px-3 font-semibold">Purpose</th>
+                                    <th className="py-2.5 px-3 font-semibold">Consent Required</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/10 text-gray-300">
+                                <tr>
+                                    <td className="py-2.5 px-3 font-medium text-white">Strictly Necessary</td>
+                                    <td className="py-2.5 px-3">SIMR (<code>simr_cookie_consent</code>, auth session)</td>
+                                    <td className="py-2.5 px-3">Authentication, security, and remembering your cookie choices</td>
+                                    <td className="py-2.5 px-3">No (Always active)</td>
+                                </tr>
+                                <tr>
+                                    <td className="py-2.5 px-3 font-medium text-white">Analytics</td>
+                                    <td className="py-2.5 px-3">Google Tag Manager &amp; Google Analytics (<code>_ga</code>, <code>_ga_*</code>, <code>_gid</code>)</td>
+                                    <td className="py-2.5 px-3">Aggregated traffic measurement and site performance improvements</td>
+                                    <td className="py-2.5 px-3">Yes (Opt-in)</td>
+                                </tr>
+                                <tr>
+                                    <td className="py-2.5 px-3 font-medium text-white">Marketing</td>
+                                    <td className="py-2.5 px-3">Meta Pixel (<code>_fbp</code>, <code>_fbc</code>)</td>
+                                    <td className="py-2.5 px-3">Campaign measurement and relevant event advertising</td>
+                                    <td className="py-2.5 px-3">Yes (Opt-in)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <button
+                            type="button"
+                            onClick={openPreferences}
+                            className="inline-flex items-center px-4 py-2 rounded-lg bg-[#FE1801] hover:bg-[#FE3B26] text-white text-xs sm:text-sm font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+                        >
+                            Manage Cookie Preferences
+                        </button>
+                    </div>
+                </div>
             ),
         },
         {
