@@ -3,8 +3,8 @@ import { Metadata } from "next";
 import PrivacyPolicyContent from "./PrivacyPolicyContent";
 
 export const metadata: Metadata = {
-    title: "Privacy Policy | XeSports",
-    description: "Read our Privacy Policy to understand how XeSports collects, uses, and protects your personal information.",
+    title: "Privacy Policy",
+    description: "Read the SIMR Privacy Policy to understand how Techxhub DMCC collects, uses, processes, stores, shares, and protects your personal information.",
 };
 
 export default function PrivacyPolicyPage() {
