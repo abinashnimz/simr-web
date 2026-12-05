@@ -783,6 +783,11 @@
 //     );
 // }
 
+
+
+// =============================================================================================================
+// New code with Split Display mode (manual portrait for split display) and TV mode (rotate 90 Clockwise)///////
+// =============================================================================================================
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -791,6 +796,8 @@ import { AlertCircle, Loader2, Search, Trophy, Timer, Users, Monitor, X, Chevron
 import Header from "@/app/(components)/(layout)/Header";
 import Footer from "@/app/(components)/(layout)/Footer";
 import { getLeaderboardData, getEvents, getTournaments } from "./actions";
+
+type DisplayMode = "website" | "split" | "tv";
 
 interface PlayerData {
     _id: string;
@@ -831,7 +838,15 @@ export default function LeaderboardPage() {
     const [retry, setRetry] = useState(0);
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
-    const [tv, setTv] = useState(false);
+    const [displayMode, setDisplayMode] = useState<DisplayMode>("website");
+    const tv = displayMode !== "website";
+    const [viewport, setViewport] = useState({ width: 0, height: 0 });
+    useEffect(() => {
+        const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+        resize();
+        window.addEventListener("resize", resize);
+        return () => window.removeEventListener("resize", resize);
+    }, []);
     const [isMobile, setIsMobile] = useState(false);
     const cache = useRef(new Map<string, PlayerData[]>());
     const key = `${eventId}__${tournamentId}`;
@@ -914,7 +929,7 @@ export default function LeaderboardPage() {
     }, [tv, totalPages]);
     useEffect(() => {
         if (!tv) return;
-        const exit = (e: KeyboardEvent) => { if (e.key === "Escape") setTv(false); };
+        const exit = (e: KeyboardEvent) => { if (e.key === "Escape") setDisplayMode("website"); };
         window.addEventListener("keydown", exit);
         return () => window.removeEventListener("keydown", exit);
     }, [tv]);
@@ -923,59 +938,113 @@ export default function LeaderboardPage() {
 
     const changeEvent = (id: string) => { setEventId(id); setTournamentId(""); setSearch(""); setPage(1); };
     const changeTournament = (id: string) => { setTournamentId(id); setSearch(""); setPage(1); };
-    const toggleTv = () => { setTv(v => !v); setPage(1); };
+    const changeDisplayMode = (mode: DisplayMode) => { setDisplayMode(mode); setPage(1); };
     const waiting = catalogLoading || loading || (!!eventId && result?.key !== key && !error);
     const columns = "grid grid-cols-[2.1rem_minmax(0,1fr)_6.6rem] sm:grid-cols-[3.5rem_minmax(0,1fr)_minmax(8rem,0.65fr)_minmax(5rem,0.45fr)] lg:grid-cols-[5rem_minmax(0,1fr)_minmax(12rem,0.65fr)_minmax(8rem,0.45fr)] items-center gap-2 sm:gap-4";
 
+    // Fit a 9:16 canvas into the available viewport, swapping axes for TV mode.
+    const rotated = displayMode === "tv";
+    const canvasWidth = Math.min(rotated ? viewport.height : viewport.width,
+        (rotated ? viewport.width : viewport.height) * 9 / 16);
+    const canvasHeight = canvasWidth * 16 / 9;
+    // All display dimensions are proportional to the canvas, including font sizes.
+    const unit = canvasWidth / 100;
+    const displayColumns = "grid grid-cols-[8%_minmax(0,1fr)_29%_18%] items-center gap-[1%]";
+
+    if (tv) return (
+        <main className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black text-white">
+            <div className="relative flex shrink-0 flex-col overflow-hidden bg-[#08090d]"
+                style={{ width: canvasWidth, height: canvasHeight, transform: rotated ? "rotate(90deg)" : "none", padding: 2 * unit, gap: unit, fontSize: 2.5 * unit }}>
+                <section className="relative isolate flex shrink-0 flex-col justify-center overflow-hidden rounded-xl border border-white/10 bg-[#111118] text-center" style={{ height: canvasHeight * .14, padding: 2 * unit }}>
+                    <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[url('/images/byClient/bg-secondary.jpg')] bg-cover bg-center opacity-35" />
+                    <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black via-black/70 to-red-950/30" />
+                    <p className="font-bold uppercase tracking-widest text-red-400" style={{ fontSize: 2.3 * unit }}>SIMR Racing / Time Trial</p>
+                    <h1 className="font-black italic uppercase leading-tight" style={{ fontSize: 6.2 * unit }}>Leaderboard<span className="text-red-600">//</span></h1>
+                    <p className="break-words text-zinc-300" style={{ fontSize: 2.6 * unit }}>{category}</p>
+                </section>
+                <div className="flex shrink-0 items-center justify-between text-zinc-400" style={{ fontSize: 2.2 * unit }}>
+                    <span>{displayMode === "split" ? "SPLIT DISPLAY" : "TV DISPLAY"} · Page {currentPage} / {totalPages}{refreshFailed ? " · Refresh delayed" : ""}</span>
+                    <button onClick={() => changeDisplayMode("website")} className="rounded border border-white/20 px-2 py-1 text-white">Exit display</button>
+                </div>
+                <section aria-label="Rankings" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-red-500/30 bg-[#101117]">
+                    <div className={`${displayColumns} shrink-0 bg-[#1c1d25] font-bold uppercase text-zinc-400`} style={{ padding: unit, fontSize: 2 * unit }}>
+                        <span className="text-center">Rank</span><span>Driver</span><span className="text-center">Best lap</span><span className="text-right">Gap</span>
+                    </div>
+                    <div className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${ITEMS_PER_PAGE}, minmax(0, 1fr))`, gap: .55 * unit, padding: unit }}>
+                        {waiting || error || catalogError || !visible.length ? <div className="flex items-center justify-center text-center text-zinc-400" style={{ gridRow: "1 / -1" }}>{waiting ? "Loading rankings..." : error || catalogError || "No valid lap times found."}</div> : visible.map(player => {
+                            const name = player.user?.username || "Unknown";
+                            return <div key={player._id} className={`${displayColumns} min-h-0 rounded-lg border ${player.rank <= 3 ? podium[player.rank - 1] : "border-white/5 bg-white/[0.035]"}`} style={{ padding: unit }}>
+                                <span className={`text-center font-black tabular-nums ${rankColors[player.rank - 1] || "text-zinc-300"}`} style={{ fontSize: 3.2 * unit }}>{player.rank}</span>
+                                <div className="flex min-w-0 items-center" style={{ gap: unit }}>
+                                    <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br from-zinc-700 to-black font-bold" style={{ width: 5.5 * unit, height: 5.5 * unit, fontSize: 1.8 * unit }}>{name.slice(0, 2).toUpperCase()}</span>
+                                    <span title={name} className="min-w-0 break-all font-bold leading-tight" style={{ fontSize: 2.7 * unit, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{name}</span>
+                                </div>
+                                <span className="whitespace-nowrap bg-gradient-to-r from-red-800 to-red-950 text-center font-black tabular-nums [clip-path:polygon(9%_0,100%_0,91%_100%,0_100%)]" style={{ fontSize: 3.1 * unit, padding: unit }}>{player.timing}</span>
+                                <span className="whitespace-nowrap text-right font-semibold tabular-nums text-zinc-300" style={{ fontSize: 2.5 * unit }}>{player.gap}</span>
+                            </div>;
+                        })}
+                    </div>
+                </section>
+                <div className="grid shrink-0 grid-cols-2 divide-x divide-white/10 rounded-xl border border-white/10 bg-[#14141b] text-center" style={{ padding: unit }}>
+                    <div><p className="text-zinc-400">Ranked entries</p><p className="font-black" style={{ fontSize: 3.5 * unit }}>{ranked.length}</p></div>
+                    <div><p className="text-zinc-400">Fastest lap</p><p className="font-black text-red-400" style={{ fontSize: 3.5 * unit }}>{ranked[0]?.timing ?? "—"}</p></div>
+                </div>
+            </div>
+        </main>
+    );
+
     return (
         <>
-            {!tv && <Header />}
-            <main className={`min-h-screen overflow-x-hidden bg-[#08090d] text-white ${tv ? "fixed inset-0 z-[100] overflow-y-auto p-4 sm:p-8 portrait:lg:p-10" : "px-3 pb-16 pt-20 sm:px-6 md:pt-24 lg:px-12"}`}>
-                <div className={`mx-auto w-full ${tv ? "max-w-[1920px] portrait:max-w-[1080px]" : "max-w-[1600px]"}`}>
-                    <section className={`relative isolate overflow-hidden rounded-2xl border border-white/10 bg-[#111118] ${tv ? "portrait:lg:min-h-[300px]" : ""}`}>
+            <Header />
+            <main className={`min-h-screen overflow-x-hidden bg-[#08090d] text-white px-3 pb-16 pt-20 sm:px-6 md:pt-24 lg:px-12`}>
+                <div className={`mx-auto w-full max-w-[1600px]`}>
+                    <section className={`relative isolate overflow-hidden rounded-2xl border border-white/10 bg-[#111118] `}>
                         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[url('/images/byClient/bg-secondary.jpg')] bg-cover bg-center opacity-35" />
                         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black via-black/70 to-red-950/30" />
                         <div aria-hidden="true" className="absolute -right-12 top-0 -z-10 h-full w-40 -skew-x-12 border-x-[18px] border-red-600/20 bg-red-600/10" />
-                        <div className={`p-5 sm:p-8 ${tv ? "text-center portrait:lg:py-14" : ""}`}>
+                        <div className={`p-5 sm:p-8 `}>
                             <p className="mb-2 text-xs font-bold uppercase tracking-[0.25em] text-red-400 sm:text-sm">SIMR Racing / Time Trial</p>
-                            <h1 className={`font-black italic uppercase leading-none tracking-tight ${tv ? "text-4xl sm:text-6xl portrait:lg:text-7xl" : "text-[clamp(1.8rem,4vw,4rem)]"}`}>Leaderboard<span className="ml-2 text-red-600">//</span></h1>
-                            <p className={`mt-3 break-words text-zinc-300 ${tv ? "sm:text-2xl" : "text-sm sm:text-base"}`}>{category}</p>
+                            <h1 className={`font-black italic uppercase leading-none tracking-tight text-[clamp(1.8rem,4vw,4rem)]`}>Leaderboard<span className="ml-2 text-red-600">//</span></h1>
+                            <p className={`mt-3 break-words text-zinc-300 text-sm sm:text-base`}>{category}</p>
                         </div>
                         <div className="h-1 bg-gradient-to-r from-red-600 via-red-900 to-transparent" />
                     </section>
 
-                    {!tv && <section aria-label="Leaderboard filters" className="my-5 grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_0.8fr_auto] xl:items-center">
+                    {!tv && <section aria-label="Leaderboard filters" className="my-5 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] xl:items-center">
                         <FloatingLabelSelect id="filter-event" label="Select Event" options={eventOptions} value={eventId} onChange={changeEvent} className="w-full min-w-0" />
                         {eventId && tournamentOptions.length > 0 ? <FloatingLabelSelect id="filter-tournament" label="Select Tournament" options={tournamentOptions} value={tournamentId} onChange={changeTournament} className="w-full min-w-0" /> : <div className="hidden xl:block" />}
                         <label className="flex min-h-12 min-w-0 items-center gap-3 rounded-xl border border-white/15 bg-[#14141b] px-4 focus-within:border-red-500">
                             <Search className="h-5 w-5 shrink-0 text-zinc-400" />
                             <input aria-label="Search driver" placeholder="Search driver..." value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-zinc-400" />
                         </label>
-                        <button className={buttonClass} onClick={toggleTv} disabled={!eventId || waiting || !!error || !!catalogError}><Monitor className="h-4 w-4" /> TV mode</button>
+                        <div className="flex flex-wrap gap-2">
+                            <button className={buttonClass} onClick={() => changeDisplayMode("split")} disabled={!eventId || waiting || !!error || !!catalogError}><Monitor className="h-4 w-4" /> Split Display</button>
+                            <button className={buttonClass} onClick={() => changeDisplayMode("tv")} disabled={!eventId || waiting || !!error || !!catalogError}><Monitor className="h-4 w-4" /> TV Mode</button>
+                        </div>
                     </section>}
-                    {tv && <div className="my-4 flex items-center justify-between gap-3 text-sm text-zinc-400"><span>TV DISPLAY · Page {currentPage} / {totalPages}</span><button className={buttonClass} onClick={toggleTv}><X className="h-4 w-4" /> Exit TV</button></div>}
+
                     {refreshFailed && <p role="status" className="mb-3 text-sm text-amber-300">Refresh unavailable. Showing last successful rankings.</p>}
 
                     <section aria-label="Rankings" className="overflow-hidden rounded-2xl border border-red-500/30 bg-[#101117]/95 shadow-[0_12px_60px_rgba(0,0,0,0.4)]">
-                        <div className={`${columns} border-b border-white/10 bg-[#1c1d25] px-2 py-3 text-[10px] font-bold uppercase tracking-wide text-zinc-400 sm:px-5 sm:text-xs ${tv ? "portrait:lg:py-6 portrait:lg:text-lg" : ""}`}>
+                        <div className={`${columns} border-b border-white/10 bg-[#1c1d25] px-2 py-3 text-[10px] font-bold uppercase tracking-wide text-zinc-400 sm:px-5 sm:text-xs `}>
                             <span className="text-center">Rank</span><span>Driver</span><span className="text-right sm:text-center">Best lap<span className="sm:hidden"> / Gap</span></span><span className="hidden text-right sm:block">Gap to leader</span>
                         </div>
                         <div className="space-y-1.5 p-2 sm:p-3">
                             {waiting ? <div role="status" className="flex min-h-52 items-center justify-center gap-3 text-zinc-400"><Loader2 className="h-6 w-6 animate-spin text-red-500" /> Loading rankings...</div> : catalogError || error ? <div role="alert" className="flex min-h-52 flex-col items-center justify-center gap-4 p-5 text-center"><AlertCircle className="h-8 w-8 text-red-500" /><p>{catalogError || error}</p><button className={buttonClass} onClick={() => catalogError ? window.location.reload() : setRetry(r => r + 1)}>Try again</button></div> : !visible.length ? <p className="py-20 text-center text-sm text-zinc-400">{!eventId ? "Select an event to get started." : search && !tv ? "No matching drivers." : "No valid lap times found."}</p> : visible.map(player => {
                                 const name = player.user?.username || "Unknown";
-                                return <div key={player._id} className={`${columns} rounded-lg border px-2 py-2 sm:px-4 ${player.rank <= 3 ? podium[player.rank - 1] : "border-white/5 odd:bg-white/[0.035]"} ${tv ? "min-h-14 portrait:lg:min-h-[100px]" : "min-h-[58px] lg:min-h-[54px]"}`}>
-                                    <div className={`flex items-center justify-center gap-1 font-black tabular-nums ${rankColors[player.rank - 1] || "text-zinc-300"} ${tv ? "text-xl portrait:lg:text-4xl" : "text-base sm:text-xl"}`}>
+                                return <div key={player._id} className={`${columns} rounded-lg border px-2 py-2 sm:px-4 ${player.rank <= 3 ? podium[player.rank - 1] : "border-white/5 odd:bg-white/[0.035]"} min-h-[58px] lg:min-h-[54px]`}>
+                                    <div className={`flex items-center justify-center gap-1 font-black tabular-nums ${rankColors[player.rank - 1] || "text-zinc-300"} text-base sm:text-xl`}>
                                         {player.rank <= 3 && <Trophy aria-hidden="true" className="hidden h-4 w-4 lg:block" />}{player.rank}
                                     </div>
                                     <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                                        <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br from-zinc-700 to-black font-bold text-zinc-300 ${tv ? "h-9 w-9 portrait:lg:h-14 portrait:lg:w-14 portrait:lg:text-xl" : "h-7 w-7 text-[10px] sm:h-10 sm:w-10 sm:text-xs"}`}>{name.slice(0, 2).toUpperCase()}</span>
-                                        <span title={name} className={`min-w-0 break-all font-bold leading-tight ${tv ? "text-base portrait:lg:text-2xl" : "text-xs sm:text-base lg:text-lg"}`}>{name}</span>
+                                        <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br from-zinc-700 to-black font-bold text-zinc-300 h-7 w-7 text-[10px] sm:h-10 sm:w-10 sm:text-xs`}>{name.slice(0, 2).toUpperCase()}</span>
+                                        <span title={name} className={`min-w-0 break-all font-bold leading-tight text-xs sm:text-base lg:text-lg`}>{name}</span>
                                     </div>
                                     <div className="min-w-0 text-right sm:text-center">
-                                        <div className={`whitespace-nowrap bg-gradient-to-r from-red-800 to-red-950 px-2 py-1.5 font-black tabular-nums text-white sm:px-5 sm:[clip-path:polygon(9%_0,100%_0,91%_100%,0_100%)] ${tv ? "text-base portrait:lg:text-3xl" : "text-xs sm:text-lg lg:text-xl"} ${player.rank === 1 ? "from-red-600 to-red-900" : ""}`}>{player.timing}</div>
+                                        <div className={`whitespace-nowrap bg-gradient-to-r from-red-800 to-red-950 px-2 py-1.5 font-black tabular-nums text-white sm:px-5 sm:[clip-path:polygon(9%_0,100%_0,91%_100%,0_100%)] text-xs sm:text-lg lg:text-xl ${player.rank === 1 ? "from-red-600 to-red-900" : ""}`}>{player.timing}</div>
                                         <div className="mt-1 text-[10px] tabular-nums text-zinc-300 sm:hidden">{player.gap}</div>
                                     </div>
-                                    <span className={`hidden text-right font-semibold tabular-nums text-zinc-300 sm:block ${tv ? "portrait:lg:text-2xl" : "text-sm lg:text-base"}`}>{player.gap}</span>
+                                    <span className={`hidden text-right font-semibold tabular-nums text-zinc-300 sm:block text-sm lg:text-base`}>{player.gap}</span>
                                 </div>;
                             })}
                         </div>
@@ -992,13 +1061,13 @@ export default function LeaderboardPage() {
                             <button className={buttonClass} disabled={currentPage === totalPages} onClick={() => setPage(totalPages)} aria-label="Last page">»</button>
                         </nav>}
                     </div>}
-                    <div className={`mt-5 grid grid-cols-2 divide-x divide-white/10 rounded-xl border border-white/10 bg-[#14141b] ${tv ? "portrait:lg:py-5" : ""}`}>
+                    <div className={`mt-5 grid grid-cols-2 divide-x divide-white/10 rounded-xl border border-white/10 bg-[#14141b] `}>
                         <div className="flex items-center justify-center gap-3 p-4"><Users className="hidden h-6 w-6 text-red-500 sm:block" /><div><p className="text-xs text-zinc-400">Ranked entries</p><p className="text-xl font-black tabular-nums">{ranked.length}</p></div></div>
                         <div className="flex items-center justify-center gap-3 p-4"><Timer className="hidden h-6 w-6 text-red-500 sm:block" /><div><p className="text-xs text-zinc-400">Fastest lap</p><p className="text-xl font-black tabular-nums text-red-400">{ranked[0]?.timing ?? "—"}</p></div></div>
                     </div>
                 </div>
             </main>
-            {!tv && <Footer />}
+            <Footer />
         </>
     );
 }
